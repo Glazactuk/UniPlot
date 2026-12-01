@@ -1,7 +1,0 @@
-beautifulsoup4>=4.12,<5
-# The upload endpoint uses FastAPI's per-route request and form limits.
-fastapi>=0.165,<1
-httpx2>=2,<3
-python-multipart>=0.0.22,<1
-pytest>=8,<10
-uvicorn>=0.34,<1
