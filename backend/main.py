@@ -8,6 +8,7 @@ from bs4 import ParserRejectedMarkup
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from parser.bars_parser import Subject, parse_html
+from backend.sync import lifespan, router
 
 
 MAX_UPLOAD_BYTES = 5_000_000
@@ -18,11 +19,13 @@ logger = logging.getLogger(__name__)
 # Multipart diagnostics can include bytes from a malformed request.
 logging.getLogger("python_multipart.multipart").disabled = True
 # Keep request and exception details out of FastAPI telemetry.
-app = FastAPI(title="UniPilot", telemetry={"tracing": False, "logs": False})
+app = FastAPI(lifespan=lifespan, title="UniPilot", telemetry={"tracing": False, "logs": False})
+app.include_router(router)
 
 
 @app.post(
     "/api/parse",
+    response_model_exclude_defaults=True,
     # Allow space for multipart headers and boundaries around a 5 MB file.
     max_body_size=MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
     form_limits={"max_files": 1, "max_fields": 0},

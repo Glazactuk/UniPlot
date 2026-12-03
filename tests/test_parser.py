@@ -123,3 +123,17 @@ def test_cli_exports_utf8_json_with_iso_dates_and_nulls(tmp_path: Path, bars_htm
         },
     ]
     assert physics["name"] == "Физика"
+
+
+def test_final_assessment_stage_is_separate_from_coursework() -> None:
+    page = """
+    <div data-bs-target="#s_ss_1" data-bs-toggle="collapse">Предмет</div>
+    <div id="s_ss_1"><table>
+    <tr><td colspan="4">Текущий контроль:</td></tr>
+    <tr><td>Проверочная</td><td>100</td><td></td><td>5</td></tr>
+    <tr><td colspan="3">Промежуточная аттестация (экзамен):</td><td></td></tr>
+    <tr><td>Письменная часть</td><td>100</td><td></td><td></td></tr>
+    </table></div>
+    """
+    subject, = parse_html(page)
+    assert [item.kind for item in subject.assessments] == ["current", "final"]

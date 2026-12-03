@@ -7,6 +7,7 @@ import json
 from math import isfinite
 from pathlib import Path
 import re
+from typing import Literal
 
 from bs4 import BeautifulSoup, Tag
 
@@ -19,6 +20,7 @@ class Assessment:
     scheduled_end: date | None
     grade: int | float | str | None
     grading_date: date | None
+    kind: Literal["current", "final"] = "current"
 
 
 @dataclass
@@ -135,8 +137,17 @@ def parse_html(html: str | bytes) -> list[Subject]:
 
         assessments: list[Assessment] = []
         if table is not None:
+            stage: Literal["current", "final"] = "current"
             for row in table.select(":scope > tr, :scope > tbody > tr"):
+                section = row.find("td", recursive=False)
+                if section is not None and section.get("colspan", "1") != "1":
+                    label = _text(section).casefold()
+                    if label.startswith("промежуточная аттестация"):
+                        stage = "final"
+                    elif label.startswith("текущий контроль"):
+                        stage = "current"
                 if (assessment := _assessment(row)) is not None:
+                    assessment.kind = stage
                     assessments.append(assessment)
         subjects.append(Subject(name, assessments))
 
@@ -157,6 +168,10 @@ def _encode_date(value: object) -> str:
 def export_json(subjects: list[Subject], path: Path) -> None:
     """Write a UTF-8 JSON array, converting Python dates to ISO 8601."""
     records = [asdict(subject) for subject in subjects]
+    for subject in records:
+        for assessment in subject["assessments"]:
+            if assessment["kind"] == "current":
+                del assessment["kind"]
     payload = json.dumps(records, ensure_ascii=False, indent=2, default=_encode_date)
     path.write_text(payload + "\n", encoding="utf-8")
 

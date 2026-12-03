@@ -1,94 +1,136 @@
 # UniPilot
 
-UniPilot is an application for tracking university grades,
-assessments, and academic deadlines.
+Личное учебное пространство студента МЭИ. При открытии UniPilot запрашивает оценки из БАРС, рассчитывает условия автомата по каждому предмету и предлагает работу, с которой начать подготовку. Интерфейс на русском языке, со светлой и тёмной кофейными темами.
 
-## Features
+## Открыть на своём компьютере
 
-- Extract grades from BARS HTML pages
-- Track upcoming assessments
-- Store assessment dates and weights
-- Export structured data to JSON
-
-## Technologies
-
-- Python
-- BeautifulSoup
-- FastAPI and Uvicorn
-- pytest
-
-## Installation
-
-Use Python 3.12 or newer. From the repository root, install the dependencies
-with `python -m pip install -r requirements.txt`.
-
-## Local parser
-
-Save a BARS HTML page as `data/sample.html`, then run the parser from the
-repository root.
+Если интерфейс уже собран, из корня проекта нужна одна команда. Она запускает и FastAPI, и веб-приложение.
 
 ```sh
-python parser/bars_parser.py
+cd ~/UniPlot
+.venv/bin/python -m backend.local
 ```
 
-The parser writes UTF-8 JSON to `data/grades.json`. Use `--input` and
-`--output` to choose different paths. The `data/` directory is ignored by Git
-because the source and output can contain private grades.
+Откройте [UniPilot на этом компьютере](http://127.0.0.1:4173). Оставьте терминал открытым во время работы. Для остановки нажмите Ctrl+C. Сервер слушает только адрес 127.0.0.1.
 
-Each JSON subject has a name and a list of assessments. Weights are percentages,
-so a weight of 25 is exported as `25`. Dates use `YYYY-MM-DD`. A single
-scheduled date fills `scheduled_start` and leaves `scheduled_end` as `null`.
-A range fills both fields. Two-digit BARS years are interpreted as 2000–2099.
-Missing grades and unparseable dates are exported as `null`.
+### Первая сборка из исходников
 
-## FastAPI backend
-
-Start the development server from the repository root.
+Понадобятся Python 3.12 или новее, поддерживаемая Vite версия Node.js (например, Node.js 24) и pnpm 11.25.0. Из корня проекта выполните команды.
 
 ```sh
-python -m uvicorn backend.main:app --reload --no-access-log
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cd frontend
+pnpm install --frozen-lockfile
+pnpm build
+cd ..
+.venv/bin/python -m backend.local
 ```
 
-Open `http://127.0.0.1:8000/docs` to try the endpoint in Swagger UI, or use curl.
+Если в fish команда `pnpm` не найдена, на компьютере с установленными инструментами Codex добавить их в путь текущей оболочки можно так.
+
+```fish
+set runtime ~/.cache/codex-runtimes/codex-primary-runtime/dependencies
+set -gx PATH $runtime/node/bin $runtime/bin/fallback $PATH
+pnpm --version
+```
+
+На другом компьютере с Node.js и npm можно выполнить те же шаги сборки без глобальной установки pnpm. В каталоге `frontend` выполните `npx --yes pnpm@11.25.0 install --frozen-lockfile`, затем `npx --yes pnpm@11.25.0 build`.
+
+### Синхронизация БАРС
+
+Один раз установите Chromium командой `.venv/bin/python -m playwright install chromium`. Запустите локальный UniPilot на компьютере с графическим рабочим столом. Откройте «Подключение БАРС» и нажмите «Подключить или обновить». В отдельном окне официального сайта пройдите обычный вход и 2FA. При необходимости выберите свой кабинет. Вернитесь в UniPilot: приложение повторит запрос. На странице БАРС отметьте «Запомнить меня». Chromium сохраняет сеанс в отдельном локальном профиле `data/bars-profile/`, исключённом из Git. UniPilot использует этот профиль после закрытия окна и перезапуска сервера. Если срок сеанса истёк или БАРС отозвал его, войдите снова.
+
+Локальный POST /sync возвращает массив предметов существующего парсера. Заголовок X-UniPilot: sync обязателен. X-Bars-Connect: 1 разрешает создать профиль при первом подключении. По кнопке подключения UniPilot сначала пробует обновить ведомость в фоновом Chromium с сохранённым профилем. Видимое окно открывается, когда нужно войти или выбрать ведомость. После успешного сохранения ведомости окно закрывается. При ошибке синхронизации или запросе входа открытое окно остаётся доступным. Без сеанса возвращается 401, при недоступности браузера — 503, портала — 502. Ссылку на ведомость сервер читает из меню кабинета. Оценки и контрольные мероприятия находятся в одной ведомости. Сервер работает в одном процессе для одного пользователя на loopback. Посещаемость вводится вручную. Не публикуйте этот персональный процесс за общим прокси.
+
+## Что посмотреть в приложении
+
+- **Обзор** показывает первый приоритет, учебную сводку, долю мероприятий с выставленной оценкой и ближайшие плановые даты.
+- **Автоматы** показывают текущий средний, сданные работы, пропуски и условия, которые осталось выполнить. В разделе «Что, если…» можно последовательно задать оценки за несколько работ, примерить пересдачу и учесть посещение или пропуск следующего занятия. Сценарий влияет только на свой прогноз.
+- **Предметы** раскрываются в таблицы с весом, оценкой, плановой датой и датой выставления. Пустые поля и мероприятия раздела промежуточной аттестации обозначены отдельно.
+- **Сроки** группируют будущие и текущие мероприятия без оценки по началу планового периода. Есть фильтр по предмету и выделение ближайшей недели. Календарь использует московскую дату. БАРС указывает время проведения. Отдельное поле крайнего срока сдачи в ответе парсера отсутствует.
+- **Подключение БАРС** — штатный вход и повторная синхронизация.
+
+### Как считается автомат
+
+Средний балл равен сумме произведений «оценка × вес», делённой на сумму весов оценённых работ. При оценках 5, 4 и 4 с весами по 25 получается 325 / 75 = 4,333… Порог **4,20** проверяется до округления. Каждая текущая работа должна быть закрыта на **2 или выше** либо на «Зачтено». Текстовый зачёт закрывает работу без добавления числового балла. Нулевой вес тоже не влияет на средний. Работы из отдельного раздела «Промежуточная аттестация» исключены из расчёта автомата.
+
+Для прогноза оставшиеся работы с положительным весом считаются числовыми. Минимальный средний по ним равен `(4,2 × общий вес − уже набранная взвешенная сумма) / оставшийся вес`, с нижней границей 2. Если даже одних пятёрок недостаточно, UniPilot предложит рассмотреть пересдачу. Порог для отдельной работы предполагает пятёрки за остальные незаполненные работы. При неизвестных весах видны доступная часть среднего и отметка о неполном прогнозе.
+
+Посещаемость считается отдельно для каждого предмета как отношение пропущенных занятий к уже проведённым. Один пропуск из 16 составляет ровно **6,25 %** и допустим. Пропуск следующего занятия даёт 2 из 17, или примерно 11,76 %. Возвращение к лимиту тогда требует ещё 15 посещённых занятий подряд. Приложение считает условия по заданным вами правилам. Автомат выставляет преподаватель.
+
+### Как устроена очередь подготовки
+
+Первым выводится предмет с наибольшим приоритетом среди тех, по которым есть работа. Очередь учитывает три фактора.
+
+| Фактор | Влияние |
+| --- | --- |
+| Близость ближайшей работы без оценки | До 40 баллов. Сегодняшняя работа или уже начавшийся период получает максимум, через неделю — 20. |
+| Текущий взвешенный средний | До 35 баллов. Чем ниже средний, тем выше приоритет. При недостатке данных берётся середина диапазона. |
+| Достижимость автомата | До 25 баллов. Чем выше требуемый балл по оставшимся работам, тем больше внимания предмету. Несданная работа требует пересдачи. Если нужный средний уже недостижим или превышен лимит пропусков, учитывается другой следующий шаг. |
+
+После предметов с подготовкой идут те, где осталось уточнить сведения или восстановить посещаемость, затем предметы с выполненными условиями. При одинаковом результате сохраняется порядок ведомости. Это объяснимая очередь действий. Данных для статистической вероятности получения автомата в БАРС нет.
+
+## Разработка и проверки
+
+Для отображения изменений в коде сразу после сохранения запустите FastAPI и Vite в двух терминалах из корня проекта.
 
 ```sh
-curl --fail-with-body -F 'file=@data/sample.html;type=text/html' http://127.0.0.1:8000/api/parse
+.venv/bin/python -m uvicorn backend.main:app --reload --no-access-log
 ```
 
-`POST /api/parse` accepts one BARS `.html` or `.htm` file in the multipart
-`file` field. The file limit is 5 MB (5,000,000 bytes). The request limit
-allows an additional 64 KiB for multipart headers and boundaries. Use
-`text/html` or `application/octet-stream` for the file's media type. The
-response is a JSON array of subjects in page order and uses the same fields,
-ISO dates, and nulls as the local export.
+```sh
+cd frontend
+pnpm dev
+```
 
-The API returns `400` for an empty file or malformed multipart form, `413`
-for a file or request over its size limit, `415` for an unsupported extension
-or media type, and `422` for a missing file, unreadable HTML, or a page without
-recognizable BARS subjects. Unexpected parser failures return a generic
-`500` response.
+Адрес разработки — [127.0.0.1:5173](http://127.0.0.1:5173). Vite пересылает запросы к `/api` на FastAPI на порту 8000. Запросы к /sync также передаются в FastAPI.
 
-Upload error logs use fixed messages that omit filenames, HTML, and parsed
-grades. The development command disables Uvicorn access logging so request
-URLs stay out of the logs. Keep real BARS files and their exports in the
-Git-ignored `data/` directory.
+```sh
+.venv/bin/python -m pytest
+cd frontend
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```
 
-## Parser architecture
+Проверки охватывают парсер, HTTP API, расчёты и граничные значения, очередь подготовки, импорт, форму сценария и обмен с расширением на тестовых страницах БАРС. Ручная проверка актуального кабинета возможна с действующим пользовательским сеансом.
 
-`parse_file` reads the local file and hands the bytes to `parse_html`, which
-uses Beautiful Soup to find each subject heading and its linked table.
-The parser reads assessment rows and skips criteria, checkpoint, and summary
-rows. It returns `Subject` and `Assessment` dataclasses with Python `date`
-objects. `export_json` converts those objects to ISO date strings and writes
-the results to disk.
+## Структура проекта
 
-The route in `backend/main.py` checks the upload and passes its bytes directly
-to `parse_html`. FastAPI serializes the same dataclasses to JSON, so both
-entry points share the parsing rules.
+| Файлы | Назначение |
+| --- | --- |
+| `backend/main.py`, `backend/local.py`, `parser/bars_parser.py` | HTTP API, запуск готового интерфейса и парсер БАРС с распознаванием раздела аттестации |
+| `frontend/src/App.tsx`, `main.tsx`, `pages/` | Маршруты и страницы Dashboard, Automats, Subjects, Deadlines и BarsImport |
+| `frontend/src/components/` | Layout, Shared, UpcomingList, AutomationSummary, ConnectionPanel, AttendanceEditor и GradeScenario |
+| `frontend/src/utils/planner.ts`, `academics.ts` | Средний, посещения, достижимость и приоритеты, а также календарь и сводка |
+| `frontend/src/hooks/useAcademicData.ts`, `useToday.ts` | Данные текущей вкладки, подключение к БАРС и московская дата |
+| `frontend/src/services/parse.ts`, `barsSync.ts`, `frontend/src/types/bars.ts` | Загрузка HTML, подключение расширения и типы подтверждённого ответа API |
+| `frontend/src/styles/global.css`, `planner.css`, `frontend/public/` | Темы, адаптивная вёрстка, значок и кофейная обложка |
+| `frontend/tests/`, `tests/` | Тесты интерфейса, расчётов, расширения и Python, учебные HTML-примеры |
+| `frontend/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `tailwind.config.js`, `postcss.config.js`, `index.html` | Зависимости, проверки и сборка |
 
-## Testing
+## Контракт API и отдельный запуск парсера
 
-Run the automated tests from the repository root with `python -m pytest`.
-The parser and API tests use synthetic BARS markup and can run without the
-private sample. Use `python -m pytest tests/test_api.py` to run only the API
-tests.
+`POST /api/parse` принимает один файл `.html` или `.htm` в поле `file` формы multipart. Максимальный размер файла — 5 000 000 байт. Допустимые типы — `text/html` и `application/octet-stream`. Интерфейс использует `FormData`.
+
+Ответ — массив предметов в порядке ведомости. Предмет содержит `name` и `assessments`. Мероприятие содержит `name`, `weight`, `grade`, `scheduled_start`, `scheduled_end` и `grading_date`. Даты имеют формат YYYY-MM-DD, для пустых значений передаётся `null`. Для работ из раздела промежуточной аттестации добавляется `kind: "final"`. Ответы для обычных работ сохраняют прежний набор полей. Для посещаемости предусмотрен ручной ввод.
+
+Запрос можно отправить через [документацию локального приложения](http://127.0.0.1:4173/docs) или из корня проекта.
+
+```sh
+curl --fail-with-body -F 'file=@frontend/tests/fixtures/автоматы.html;type=text/html' http://127.0.0.1:4173/api/parse
+```
+
+Коды 400, 413, 415 и 422 обозначают соответственно ошибочную форму или пустой файл, слишком большой файл, неподдерживаемый формат и отсутствующий файл или нераспознанную страницу.
+
+Для отдельного экспорта в JSON сохраните страницу в `data/sample.html` и выполните `.venv/bin/python parser/bars_parser.py`. Команда записывает `data/grades.json`. Пути меняются ключами `--input` и `--output`. Каталог `data/` исключён из Git.
+
+## GitHub Pages
+
+Штатная синхронизация требует локального процесса FastAPI и графического браузера. Статический хостинг может показать интерфейс и ссылку на локальное приложение.
+
+Локальная версия сохраняет последнюю успешно полученную ведомость в SQLite (`data/grades.sqlite3`). При открытии вкладки она доступна сразу, в том числе при недоступности БАРС или истечении сеанса. Интерфейс показывает дату сохранённой копии. База хранит разобранные оценки и контрольные мероприятия. Ручная посещаемость и сценарии остаются в памяти вкладки.
+
+Публичная сборка с учебным примером доступна на [GitHub Pages](https://glazactuk.github.io/UniPlot/). Она не обращается к локальной базе или БАРС. Собрать её можно командой `pnpm exec vite build --mode pages --base /UniPlot/` из каталога `frontend`.

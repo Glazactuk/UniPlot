@@ -5,3 +5,4 @@ httpx2>=2,<3
 python-multipart>=0.0.22,<1
 pytest>=8,<10
 uvicorn>=0.34,<1
+playwright>=1.55,<2

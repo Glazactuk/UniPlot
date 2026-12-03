@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "UniPilot · БАРС МЭИ",
+  "description": "Открывает учебную сводку БАРС в вашем локальном UniPilot.",
+  "version": "1.0.0",
+  "host_permissions": ["https://bars.mpei.ru/*"],
+  "background": {
+    "scripts": ["background.js"],
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*", "http://localhost/*", "https://glazactuk.github.io/UniPlot/*"],
+      "js": ["local.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://bars.mpei.ru/bars_web/*"],
+      "js": ["reader.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": { "id": "bars@unipilot.local", "strict_min_version": "121.0" }
+  }
+}

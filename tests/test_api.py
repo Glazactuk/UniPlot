@@ -193,3 +193,17 @@ def test_parse_upload_handles_parser_errors(
     assert "fake-student.html" not in caplog.text
     if expected_status == 500:
         assert "Unexpected BARS parser failure." in caplog.messages
+
+
+def test_only_final_rows_add_stage_to_existing_contract(client: TestClient) -> None:
+    html = """
+    <div data-bs-target="#s_ss_1" data-bs-toggle="collapse">Предмет</div>
+    <div id="s_ss_1"><table><tr><td>Работа</td></tr>
+    <tr><td colspan="4">Промежуточная аттестация (экзамен):</td></tr>
+    <tr><td>Билет</td></tr></table></div>
+    """.encode()
+    response = client.post("/api/parse", files={"file": ("пример.html", html, "text/html")})
+    assert response.status_code == 200
+    regular, final = response.json()[0]["assessments"]
+    assert "kind" not in regular and regular["grade"] is None
+    assert final["kind"] == "final" and final["grade"] is None
